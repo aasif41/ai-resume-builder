@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { Sparkles, ListChecks, LayoutTemplate, FileDown, Globe, Eye, Star } from 'lucide-react';
+import { Sparkles, ListChecks, LayoutTemplate, FileDown, Globe, Eye, Star, Send } from 'lucide-react';
 import Button from '../components/ui/Button';
 import { fadeInUp, staggerContainer, cardHover } from '../utils/animations';
+import toast from 'react-hot-toast';
 
 const features = [
   { icon: ListChecks, title: 'Step-by-Step Form', desc: 'Fill details in plain English, no formatting needed.' },
@@ -55,9 +56,85 @@ function useCountUp(end, duration = 1500, startOnView = false) {
   return { count, ref };
 }
 
+function ResumesBuiltCounter() {
+  const [resumes, setResumes] = useState(() => {
+    const saved = localStorage.getItem('resumesBuilt');
+    if (saved) {
+      const newVal = parseInt(saved, 10) + Math.floor(Math.random() * 3) + 1;
+      localStorage.setItem('resumesBuilt', newVal.toString());
+      return newVal;
+    }
+    const initial = 14258;
+    localStorage.setItem('resumesBuilt', initial.toString());
+    return initial;
+  });
+
+  const [displayCount, setDisplayCount] = useState(0);
+
+  useEffect(() => {
+    let start = 0;
+    const duration = 1500;
+    const startTime = performance.now();
+    const animate = (now) => {
+      const progress = Math.min((now - startTime) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplayCount(Math.round(eased * resumes));
+      if (progress < 1) {
+        requestAnimationFrame(animate);
+      } else {
+        setDisplayCount(resumes);
+      }
+    };
+    requestAnimationFrame(animate);
+  }, [resumes]);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setResumes(prev => {
+        const next = prev + 1;
+        localStorage.setItem('resumesBuilt', next.toString());
+        return next;
+      });
+    }, 8000 + Math.random() * 7000);
+    return () => clearInterval(timer);
+  }, []);
+
+  return <span>{displayCount.toLocaleString()}</span>;
+}
+
 export default function LandingPage() {
   const scrollToFeatures = () => {
     document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const [reviews, setReviews] = useState(() => {
+    const saved = localStorage.getItem('userReviews');
+    if (saved) return JSON.parse(saved);
+    
+    // Default initial reviews
+    const defaults = [
+      { name: 'Aryan Patel', role: 'Software Engineer', rating: 5, quote: 'This platform is a lifesaver! I built both my resume and portfolio in under 10 minutes. The layout is beautiful.' },
+      { name: 'Aisha Khan', role: 'UX Designer', rating: 5, quote: 'I loved the minimal template. It\'s clean, fast, and the code generator worked flawlessly.' },
+      { name: 'Sameer Sen', role: 'Data Scientist', rating: 5, quote: 'The AI recommendations made my bullet points look so professional. Highly recommended!' }
+    ];
+    localStorage.setItem('userReviews', JSON.stringify(defaults));
+    return defaults;
+  });
+
+  const [newReview, setNewReview] = useState({ name: '', role: '', rating: 5, quote: '' });
+  const [hoverRating, setHoverRating] = useState(0);
+
+  const handleReviewSubmit = (e) => {
+    e.preventDefault();
+    if (!newReview.name.trim() || !newReview.quote.trim()) {
+      toast.error('Please enter your name and feedback');
+      return;
+    }
+    const updated = [newReview, ...reviews];
+    setReviews(updated);
+    localStorage.setItem('userReviews', JSON.stringify(updated));
+    setNewReview({ name: '', role: '', rating: 5, quote: '' });
+    toast.success('Thank you! Review posted.');
   };
 
   return (
@@ -171,6 +248,17 @@ export default function LandingPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
             {stats.map((stat, i) => {
+              if (stat.label === 'Resumes Built') {
+                return (
+                  <div key={i}
+                    className="bg-white/50 dark:bg-gray-900/50 border border-gray-100 dark:border-gray-800 rounded-2xl p-8 text-center">
+                    <p className="text-4xl font-bold gradient-text">
+                      <ResumesBuiltCounter />
+                    </p>
+                    <p className="text-gray-500 text-sm mt-2">{stat.label}</p>
+                  </div>
+                );
+              }
               const { count, ref } = useCountUp(stat.value, 1500, true);
               return (
                 <div key={i} ref={ref}
@@ -209,30 +297,112 @@ export default function LandingPage() {
       {/* Testimonials */}
       <section className="py-24 bg-gray-50 dark:bg-gray-900">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-           <h2 className="text-3xl font-bold text-center text-gray-900 dark:text-white mb-16">Loved by thousands</h2>
-           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {[
-                { name: 'Sarah J.', role: 'Product Designer', quote: 'The AI suggestions completely transformed my bullet points. Landed a job at Figma!' },
-                { name: 'Michael T.', role: 'Software Engineer', quote: 'I generated both my resume and portfolio from the exact same data. Huge time saver.' },
-                { name: 'Priya Patel', role: 'Data Scientist', quote: 'The modern template with the sidebar looks incredibly professional. Highly recommend.' }
-              ].map((t, i) => (
-                <div key={i} className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
+          <div className="text-center mb-16">
+            <h2 className="text-3xl font-bold text-center text-gray-900 dark:text-white mb-4">User Reviews & Feedback</h2>
+            <p className="text-gray-600 dark:text-gray-400">See what real builders are saying, or share your own review below.</p>
+          </div>
+
+          {/* Testimonial Cards Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-16">
+            {reviews.map((t, i) => (
+              <div key={i} className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 flex flex-col justify-between">
+                <div>
                   <div className="flex gap-1 mb-4 text-yellow-400">
-                    {[...Array(5)].map((_, j) => <Star key={j} className="w-4 h-4 fill-current" />)}
+                    {[...Array(5)].map((_, j) => (
+                      <Star
+                        key={j}
+                        className={`w-4 h-4 ${j < t.rating ? 'fill-current text-yellow-400' : 'text-gray-300 dark:text-gray-600'}`}
+                      />
+                    ))}
                   </div>
                   <p className="text-gray-600 dark:text-gray-300 mb-6 italic">"{t.quote}"</p>
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-primary-100 flex items-center justify-center text-primary-700 font-bold">
-                      {t.name[0]}
-                    </div>
-                    <div>
-                      <p className="font-semibold text-sm text-gray-900 dark:text-white">{t.name}</p>
-                      <p className="text-xs text-gray-500">{t.role}</p>
-                    </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-indigo-100 dark:bg-indigo-900/50 flex items-center justify-center text-indigo-700 dark:text-indigo-400 font-bold">
+                    {t.name ? t.name[0].toUpperCase() : 'U'}
+                  </div>
+                  <div>
+                    <p className="font-semibold text-sm text-gray-900 dark:text-white">{t.name}</p>
+                    <p className="text-xs text-gray-500">{t.role || 'User'}</p>
                   </div>
                 </div>
-              ))}
-           </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Submit Review Form */}
+          <div className="max-w-2xl mx-auto bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-3xl p-8 shadow-lg">
+            <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2 text-center">Share Your Review</h3>
+            <p className="text-sm text-gray-600 dark:text-gray-400 text-center mb-6">Let us know how your resume building experience went!</p>
+            
+            <form onSubmit={handleReviewSubmit} className="space-y-4">
+              
+              {/* Star Rating Select */}
+              <div className="flex items-center justify-center gap-1.5 mb-4">
+                <span className="text-sm text-gray-600 dark:text-gray-400 mr-2">Your Rating:</span>
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    type="button"
+                    key={star}
+                    onClick={() => setNewReview(prev => ({ ...prev, rating: star }))}
+                    onMouseEnter={() => setHoverRating(star)}
+                    onMouseLeave={() => setHoverRating(0)}
+                    className="p-1 text-yellow-400 transition-transform hover:scale-110 focus:outline-none"
+                  >
+                    <Star
+                      className={`w-6 h-6 ${(hoverRating || newReview.rating) >= star ? 'fill-current text-yellow-400' : 'text-gray-300 dark:text-gray-600'}`}
+                    />
+                  </button>
+                ))}
+              </div>
+
+              {/* Name & Role */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">Full Name</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="E.g. Aryan Sharma"
+                    value={newReview.name}
+                    onChange={(e) => setNewReview(prev => ({ ...prev, name: e.target.value }))}
+                    className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">Role / Profession</label>
+                  <input
+                    type="text"
+                    placeholder="E.g. Software Engineer"
+                    value={newReview.role}
+                    onChange={(e) => setNewReview(prev => ({ ...prev, role: e.target.value }))}
+                    className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                  />
+                </div>
+              </div>
+
+              {/* Review Text */}
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">Your Feedback</label>
+                <textarea
+                  required
+                  rows="4"
+                  placeholder="Tell us about your experience..."
+                  value={newReview.quote}
+                  onChange={(e) => setNewReview(prev => ({ ...prev, quote: e.target.value }))}
+                  className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 resize-none"
+                />
+              </div>
+
+              {/* Submit Button */}
+              <button
+                type="submit"
+                className="w-full h-11 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-sm font-semibold rounded-xl transition-all shadow-md flex items-center justify-center gap-2 hover:opacity-95"
+              >
+                <Send className="w-4 h-4" /> Submit Review
+              </button>
+            </form>
+          </div>
         </div>
       </section>
 
